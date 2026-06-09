@@ -1,0 +1,539 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Firebase 通用管理後台</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Noto Sans TC', 'Segoe UI', sans-serif;
+      background: #f0f2f5;
+      color: #333;
+      min-height: 100vh;
+    }
+
+    /* 頂部 */
+    header {
+      background: linear-gradient(135deg, #1a1a2e, #16213e);
+      color: white;
+      padding: 16px 28px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      box-shadow: 0 2px 12px rgba(0,0,0,0.3);
+    }
+    header h1 { font-size: 1.2rem; letter-spacing: 1px; }
+    #projectLabel { font-size: 0.8rem; opacity: 0.6; margin-top: 2px; }
+
+    /* 主體 */
+    .container { display: flex; height: calc(100vh - 57px); }
+
+    /* 左側欄 */
+    aside {
+      width: 220px;
+      background: #1e293b;
+      color: #cbd5e1;
+      padding: 16px 0;
+      overflow-y: auto;
+      flex-shrink: 0;
+    }
+    aside h2 { font-size: 0.7rem; letter-spacing: 2px; opacity: 0.5; padding: 0 16px 8px; text-transform: uppercase; }
+    .col-item {
+      padding: 10px 16px;
+      cursor: pointer;
+      border-left: 3px solid transparent;
+      font-size: 0.9rem;
+      transition: all 0.15s;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .col-item:hover { background: rgba(255,255,255,0.07); }
+    .col-item.active { background: rgba(99,102,241,0.2); border-left-color: #6366f1; color: white; }
+    .col-count { margin-left: auto; background: rgba(255,255,255,0.1); border-radius: 10px; padding: 1px 7px; font-size: 0.75rem; }
+
+    /* 新增集合 */
+    .add-col {
+      margin: 12px;
+      display: flex;
+      gap: 6px;
+    }
+    .add-col input {
+      flex: 1;
+      padding: 7px 10px;
+      border-radius: 8px;
+      border: 1px solid rgba(255,255,255,0.15);
+      background: rgba(255,255,255,0.07);
+      color: white;
+      font-size: 0.85rem;
+      outline: none;
+    }
+    .add-col input::placeholder { opacity: 0.4; }
+    .add-col button {
+      padding: 7px 10px;
+      background: #6366f1;
+      color: white;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 0.85rem;
+    }
+
+    /* 主區 */
+    main { flex: 1; overflow: auto; padding: 24px; }
+
+    .toolbar {
+      display: flex;
+      gap: 10px;
+      margin-bottom: 16px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+    .toolbar h2 { font-size: 1.1rem; flex: 1; }
+
+    btn-group { display: flex; gap: 8px; }
+    .btn {
+      padding: 8px 16px;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 0.85rem;
+      font-weight: 600;
+      transition: opacity 0.15s, transform 0.1s;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .btn:hover { opacity: 0.85; transform: translateY(-1px); }
+    .btn:active { transform: none; }
+    .btn-primary { background: #6366f1; color: white; }
+    .btn-success { background: #10b981; color: white; }
+    .btn-danger { background: #ef4444; color: white; }
+    .btn-gray { background: #e2e8f0; color: #555; }
+
+    /* 統計卡 */
+    .stats { display: flex; gap: 12px; margin-bottom: 20px; flex-wrap: wrap; }
+    .stat-card {
+      background: white;
+      border-radius: 12px;
+      padding: 16px 20px;
+      min-width: 140px;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.08);
+    }
+    .stat-card .val { font-size: 1.8rem; font-weight: 700; color: #6366f1; }
+    .stat-card .lbl { font-size: 0.8rem; color: #888; margin-top: 2px; }
+
+    /* 表格 */
+    .table-wrap {
+      background: white;
+      border-radius: 12px;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.08);
+      overflow: auto;
+    }
+    table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
+    th {
+      background: #f8fafc;
+      padding: 11px 14px;
+      text-align: left;
+      font-size: 0.78rem;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      color: #64748b;
+      border-bottom: 1px solid #e2e8f0;
+      position: sticky;
+      top: 0;
+    }
+    td { padding: 10px 14px; border-bottom: 1px solid #f1f5f9; vertical-align: top; max-width: 300px; word-break: break-word; }
+    tr:last-child td { border-bottom: none; }
+    tr:hover td { background: #f8fafc; }
+    .doc-id { font-family: monospace; font-size: 0.8rem; color: #94a3b8; }
+    .del-btn {
+      padding: 4px 10px;
+      background: #fee2e2;
+      color: #dc2626;
+      border: none;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 0.8rem;
+    }
+    .del-btn:hover { background: #fecaca; }
+
+    /* 新增文件表單 */
+    .add-doc-panel {
+      background: white;
+      border-radius: 12px;
+      padding: 20px;
+      margin-bottom: 20px;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.08);
+      display: none;
+    }
+    .add-doc-panel h3 { margin-bottom: 12px; font-size: 0.95rem; }
+    .field-row { display: flex; gap: 8px; margin-bottom: 8px; align-items: center; }
+    .field-row input, .field-row select {
+      padding: 8px 10px;
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+      font-size: 0.85rem;
+      outline: none;
+    }
+    .field-row input:focus, .field-row select:focus { border-color: #6366f1; }
+    .field-key { width: 140px; }
+    .field-val { flex: 1; }
+    .field-type { width: 100px; }
+
+    /* 空白/載入 */
+    .empty { text-align: center; padding: 60px 20px; color: #94a3b8; }
+    .empty .icon { font-size: 3rem; margin-bottom: 12px; }
+    .loading { text-align: center; padding: 40px; color: #94a3b8; }
+
+    /* 即時標記 */
+    .live-dot { display: inline-block; width: 8px; height: 8px; background: #10b981; border-radius: 50%; margin-right: 6px; animation: blink 1.5s infinite; }
+    @keyframes blink { 0%,100%{opacity:1} 50%{opacity:0.3} }
+
+    /* 搜尋 */
+    .search-box {
+      padding: 8px 12px;
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+      font-size: 0.85rem;
+      outline: none;
+      width: 200px;
+    }
+    .search-box:focus { border-color: #6366f1; }
+
+    /* 歡迎畫面 */
+    .welcome {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      height: 100%;
+      color: #94a3b8;
+      text-align: center;
+    }
+    .welcome .icon { font-size: 4rem; margin-bottom: 16px; }
+    .welcome h2 { font-size: 1.2rem; color: #64748b; margin-bottom: 8px; }
+  </style>
+</head>
+<body>
+
+<header>
+  <div>
+    <h1>🔥 Firebase 通用管理後台</h1>
+    <div id="projectLabel">載入中...</div>
+  </div>
+  <div style="font-size:0.8rem;opacity:0.5;"><span class="live-dot"></span>即時同步</div>
+</header>
+
+<div class="container">
+  <!-- 左側集合列表 -->
+  <aside>
+    <h2>集合</h2>
+    <div class="add-col">
+      <input type="text" id="newColInput" placeholder="輸入集合名稱" />
+      <button onclick="addCollection()">+</button>
+    </div>
+    <div id="colList"></div>
+  </aside>
+
+  <!-- 主區 -->
+  <main id="main">
+    <div class="welcome">
+      <div class="icon">🗄️</div>
+      <h2>選擇左側集合開始管理</h2>
+      <p>或輸入集合名稱後按 + 新增</p>
+    </div>
+  </main>
+</div>
+
+<script type="module">
+  import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js';
+  import {
+    getFirestore, collection, onSnapshot, addDoc, deleteDoc,
+    doc, serverTimestamp, query, orderBy, limit
+  } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js';
+
+  const firebaseConfig = {
+    apiKey: "AIzaSyCWZ91A1R9Wz0mVe47RtgGlloAvAQOS86E",
+    authDomain: "glotest-33955.firebaseapp.com",
+    projectId: "glotest-33955",
+    storageBucket: "glotest-33955.firebasestorage.app",
+    messagingSenderId: "1048398477188",
+    appId: "1:1048398477188:web:c1a95631bba74985994fd1"
+  };
+
+  const app = initializeApp(firebaseConfig);
+  const db = getFirestore(app);
+
+  document.getElementById('projectLabel').textContent = `專案：${firebaseConfig.projectId}`;
+
+  // 已知集合清單（從 localStorage 讀取 + 預設）
+  let collections = JSON.parse(localStorage.getItem('fb_admin_cols') || '["wordcloud_words"]');
+  let activeCol = null;
+  let unsubscribe = null;
+  let allDocs = [];
+  let fields = [{ key: '', val: '', type: 'string' }];
+
+  function saveCols() {
+    localStorage.setItem('fb_admin_cols', JSON.stringify(collections));
+  }
+
+  // ── 左側集合列表 ──
+  function renderColList() {
+    const el = document.getElementById('colList');
+    el.innerHTML = collections.map(c => `
+      <div class="col-item ${c === activeCol ? 'active' : ''}" onclick="window._selectCol('${c}')">
+        <span>📁</span> ${c}
+        <span class="col-count" id="cnt_${c}">…</span>
+      </div>
+    `).join('');
+  }
+
+  window.addCollection = function() {
+    const input = document.getElementById('newColInput');
+    const name = input.value.trim().replace(/\//g, '');
+    if (!name) return;
+    if (!collections.includes(name)) {
+      collections.push(name);
+      saveCols();
+      renderColList();
+    }
+    input.value = '';
+    window._selectCol(name);
+  };
+
+  document.getElementById('newColInput').addEventListener('keydown', e => {
+    if (e.key === 'Enter') window.addCollection();
+  });
+
+  // ── 選擇集合 ──
+  window._selectCol = function(colName) {
+    activeCol = colName;
+    renderColList();
+    loadCollection(colName);
+  };
+
+  function loadCollection(colName) {
+    if (unsubscribe) unsubscribe();
+    document.getElementById('main').innerHTML = '<div class="loading">⏳ 載入中...</div>';
+
+    const colRef = collection(db, colName);
+    unsubscribe = onSnapshot(colRef, (snap) => {
+      allDocs = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+      // 更新左側計數
+      const cntEl = document.getElementById(`cnt_${colName}`);
+      if (cntEl) cntEl.textContent = snap.size;
+      renderMain(colName, allDocs);
+    }, (err) => {
+      document.getElementById('main').innerHTML = `
+        <div class="empty">
+          <div class="icon">🔒</div>
+          <p>無法讀取集合「${colName}」</p>
+          <p style="font-size:0.85rem;margin-top:8px;">${err.message}</p>
+          <p style="font-size:0.8rem;margin-top:12px;color:#f87171;">請確認 Firestore 安全規則已允許此集合</p>
+        </div>`;
+    });
+  }
+
+  // ── 主區渲染 ──
+  function renderMain(colName, docs) {
+    const allKeys = new Set();
+    docs.forEach(d => Object.keys(d).filter(k => k !== 'id').forEach(k => allKeys.add(k)));
+    const keys = [...allKeys];
+
+    // 統計
+    const wordCount = {};
+    if (keys.includes('word')) {
+      docs.forEach(d => { if (d.word) wordCount[d.word] = (wordCount[d.word]||0)+1; });
+    }
+    const uniqueWords = Object.keys(wordCount).length;
+
+    const main = document.getElementById('main');
+    main.innerHTML = `
+      <!-- 工具列 -->
+      <div class="toolbar">
+        <h2><span class="live-dot"></span>${colName}</h2>
+        <input class="search-box" type="text" placeholder="🔍 搜尋..." oninput="window._search(this.value)" />
+        <button class="btn btn-primary" onclick="window._toggleAddPanel()">➕ 新增文件</button>
+        <button class="btn btn-success" onclick="window._exportCSV()">📥 匯出 CSV</button>
+        <button class="btn btn-danger" onclick="window._clearAll()">🗑️ 清空集合</button>
+      </div>
+
+      <!-- 統計卡 -->
+      <div class="stats">
+        <div class="stat-card"><div class="val">${docs.length}</div><div class="lbl">總筆數</div></div>
+        ${keys.includes('word') ? `<div class="stat-card"><div class="val">${uniqueWords}</div><div class="lbl">不重複關鍵字</div></div>` : ''}
+        ${keys.includes('word') && Object.keys(wordCount).length > 0 ? `
+        <div class="stat-card">
+          <div class="val" style="font-size:1.2rem">${Object.entries(wordCount).sort((a,b)=>b[1]-a[1])[0]?.[0] || '-'}</div>
+          <div class="lbl">最多人輸入</div>
+        </div>` : ''}
+        <div class="stat-card"><div class="val">${keys.length}</div><div class="lbl">欄位數</div></div>
+      </div>
+
+      <!-- 新增文件面板 -->
+      <div class="add-doc-panel" id="addDocPanel">
+        <h3>新增文件</h3>
+        <div id="fieldRows"></div>
+        <div style="display:flex;gap:8px;margin-top:12px;">
+          <button class="btn btn-gray" onclick="window._addField()">＋ 加欄位</button>
+          <button class="btn btn-primary" onclick="window._submitDoc()">送出</button>
+          <button class="btn btn-gray" onclick="window._toggleAddPanel()">取消</button>
+        </div>
+        <div id="addStatus" style="margin-top:10px;font-size:0.85rem;color:#10b981;"></div>
+      </div>
+
+      <!-- 資料表格 -->
+      <div class="table-wrap" id="tableWrap">
+        ${docs.length === 0 ? `
+          <div class="empty"><div class="icon">📭</div><p>此集合目前沒有資料</p></div>
+        ` : `
+          <table>
+            <thead>
+              <tr>
+                <th>文件 ID</th>
+                ${keys.map(k=>`<th>${k}</th>`).join('')}
+                <th>操作</th>
+              </tr>
+            </thead>
+            <tbody id="tableBody">
+              ${renderRows(docs, keys)}
+            </tbody>
+          </table>
+        `}
+      </div>
+    `;
+
+    renderFieldRows();
+  }
+
+  function renderRows(docs, keys) {
+    if (!keys) {
+      const allKeys = new Set();
+      docs.forEach(d => Object.keys(d).filter(k => k !== 'id').forEach(k => allKeys.add(k)));
+      keys = [...allKeys];
+    }
+    return docs.map(d => `
+      <tr>
+        <td class="doc-id">${d.id.substring(0,8)}…</td>
+        ${keys.map(k => `<td>${formatVal(d[k])}</td>`).join('')}
+        <td><button class="del-btn" onclick="window._deleteDoc('${d.id}')">刪除</button></td>
+      </tr>
+    `).join('');
+  }
+
+  function formatVal(v) {
+    if (v === undefined || v === null) return '<span style="opacity:0.3">—</span>';
+    if (typeof v === 'object' && v.seconds) {
+      return new Date(v.seconds * 1000).toLocaleString('zh-TW');
+    }
+    if (typeof v === 'object') return JSON.stringify(v);
+    return String(v);
+  }
+
+  // ── 搜尋 ──
+  window._search = function(q) {
+    const filtered = q
+      ? allDocs.filter(d => JSON.stringify(d).toLowerCase().includes(q.toLowerCase()))
+      : allDocs;
+    const tbody = document.getElementById('tableBody');
+    if (tbody) tbody.innerHTML = renderRows(filtered, null);
+  };
+
+  // ── 新增文件 ──
+  window._toggleAddPanel = function() {
+    const panel = document.getElementById('addDocPanel');
+    panel.style.display = panel.style.display === 'block' ? 'none' : 'block';
+    fields = [{ key: '', val: '', type: 'string' }];
+    renderFieldRows();
+  };
+
+  window._addField = function() {
+    fields.push({ key: '', val: '', type: 'string' });
+    renderFieldRows();
+  };
+
+  function renderFieldRows() {
+    const el = document.getElementById('fieldRows');
+    if (!el) return;
+    el.innerHTML = fields.map((f, i) => `
+      <div class="field-row">
+        <input class="field-key" placeholder="欄位名稱" value="${f.key}"
+          oninput="window._updateField(${i},'key',this.value)" />
+        <input class="field-val" placeholder="值" value="${f.val}"
+          oninput="window._updateField(${i},'val',this.value)" />
+        <select class="field-type" onchange="window._updateField(${i},'type',this.value)">
+          <option value="string" ${f.type==='string'?'selected':''}>文字</option>
+          <option value="number" ${f.type==='number'?'selected':''}>數字</option>
+          <option value="boolean" ${f.type==='boolean'?'selected':''}>布林</option>
+          <option value="timestamp" ${f.type==='timestamp'?'selected':''}>時間戳</option>
+        </select>
+        ${fields.length > 1 ? `<button class="del-btn" onclick="window._removeField(${i})">✕</button>` : ''}
+      </div>
+    `).join('');
+  }
+
+  window._updateField = (i, key, val) => { fields[i][key] = val; };
+  window._removeField = (i) => { fields.splice(i, 1); renderFieldRows(); };
+
+  window._submitDoc = async function() {
+    const data = {};
+    for (const f of fields) {
+      if (!f.key) continue;
+      if (f.type === 'number') data[f.key] = Number(f.val);
+      else if (f.type === 'boolean') data[f.key] = f.val === 'true';
+      else if (f.type === 'timestamp') data[f.key] = serverTimestamp();
+      else data[f.key] = f.val;
+    }
+    data['created_at'] = serverTimestamp();
+    try {
+      await addDoc(collection(db, activeCol), data);
+      document.getElementById('addStatus').textContent = '✅ 新增成功！';
+      fields = [{ key: '', val: '', type: 'string' }];
+      renderFieldRows();
+    } catch(e) {
+      document.getElementById('addStatus').textContent = '❌ 新增失敗：' + e.message;
+    }
+  };
+
+  // ── 刪除 ──
+  window._deleteDoc = async function(docId) {
+    if (!confirm('確定刪除這筆資料？')) return;
+    await deleteDoc(doc(db, activeCol, docId));
+  };
+
+  window._clearAll = async function() {
+    if (!confirm(`確定清空「${activeCol}」的全部 ${allDocs.length} 筆資料？此動作無法復原！`)) return;
+    for (const d of allDocs) {
+      await deleteDoc(doc(db, activeCol, d.id));
+    }
+  };
+
+  // ── 匯出 CSV ──
+  window._exportCSV = function() {
+    if (allDocs.length === 0) return alert('沒有資料可以匯出');
+    const allKeys = new Set();
+    allDocs.forEach(d => Object.keys(d).filter(k => k !== 'id').forEach(k => allKeys.add(k)));
+    const keys = ['id', ...allKeys];
+    const csv = [
+      keys.join(','),
+      ...allDocs.map(d => keys.map(k => {
+        const v = d[k];
+        if (v === undefined || v === null) return '';
+        if (typeof v === 'object' && v.seconds) return new Date(v.seconds * 1000).toLocaleString('zh-TW');
+        return `"${String(v).replace(/"/g,'""')}"`;
+      }).join(','))
+    ].join('\n');
+    const blob = new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `${activeCol}_${new Date().toISOString().slice(0,10)}.csv`;
+    a.click();
+  };
+
+  // 初始化
+  renderColList();
+</script>
+</body>
+</html>
