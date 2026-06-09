@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>文字雲 - 即時展示</title>
+  <script src="https://cdn.jsdelivr.net/npm/wordcloud@1.2.2/src/wordcloud2.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: #0f0c29;
+      background: linear-gradient(135deg, #0f0c29, #302b63, #24243e);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      color: white;
+      font-family: 'Noto Sans TC', sans-serif;
+      overflow: hidden;
+    }
+    h1 {
+      font-size: 1.6rem;
+      margin-bottom: 10px;
+      opacity: 0.85;
+      letter-spacing: 2px;
+    }
+    #count {
+      font-size: 0.9rem;
+      opacity: 0.5;
+      margin-bottom: 20px;
+    }
+    #canvas-container {
+      width: 90vw;
+      max-width: 1200px;
+      height: 70vh;
+      position: relative;
+    }
+    canvas { width: 100% !important; height: 100% !important; }
+    #empty {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      text-align: center;
+      opacity: 0.4;
+      font-size: 1.1rem;
+    }
+    .pulse {
+      display: inline-block;
+      width: 10px;
+      height: 10px;
+      background: #4ade80;
+      border-radius: 50%;
+      margin-right: 6px;
+      animation: pulse 1.5s infinite;
+    }
+    @keyframes pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.4; transform: scale(0.7); }
+    }
+    #live-badge {
+      display: flex;
+      align-items: center;
+      font-size: 0.8rem;
+      opacity: 0.6;
+      margin-top: 16px;
+    }
+  </style>
+</head>
+<body>
+  <h1>💬 即時文字雲</h1>
+  <div id="count">等待回應中...</div>
+  <div id="canvas-container">
+    <canvas id="wordcloud-canvas"></canvas>
+    <div id="empty">還沒有人輸入關鍵字<br>等待學生送出...</div>
+  </div>
+  <div id="live-badge"><span class="pulse"></span> 即時更新中</div>
+
+  <script type="module">
+    import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js';
+    import { getFirestore, collection, onSnapshot } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js';
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyCWZ91A1R9Wz0mVe47RtgGlloAvAQOS86E",
+      authDomain: "glotest-33955.firebaseapp.com",
+      projectId: "glotest-33955",
+      storageBucket: "glotest-33955.firebasestorage.app",
+      messagingSenderId: "1048398477188",
+      appId: "1:1048398477188:web:c1a95631bba74985994fd1"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const db = getFirestore(app);
+    const col = collection(db, 'wordcloud_words');
+
+    const canvas = document.getElementById('wordcloud-canvas');
+    const container = document.getElementById('canvas-container');
+    const emptyMsg = document.getElementById('empty');
+    const countEl = document.getElementById('count');
+
+    // 設定 canvas 實際尺寸
+    function resizeCanvas() {
+      canvas.width = container.clientWidth;
+      canvas.height = container.clientHeight;
+    }
+    resizeCanvas();
+    window.addEventListener('resize', () => { resizeCanvas(); drawCloud(lastWords); });
+
+    let lastWords = {};
+
+    function drawCloud(wordMap) {
+      const entries = Object.entries(wordMap);
+      if (entries.length === 0) {
+        emptyMsg.style.display = 'block';
+        const ctx = canvas.getContext('2d');
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        return;
+      }
+      emptyMsg.style.display = 'none';
+
+      const maxCount = Math.max(...entries.map(([,v]) => v));
+      const list = entries.map(([word, count]) => [
+        word,
+        Math.round(20 + (count / maxCount) * 80)
+      ]);
+
+      const colors = ['#f472b6','#818cf8','#34d399','#fbbf24','#60a5fa','#f87171','#a78bfa','#2dd4bf'];
+
+      WordCloud(canvas, {
+        list,
+        gridSize: Math.round(8 * canvas.width / 1024),
+        weightFactor: canvas.width / 600,
+        fontFamily: 'Noto Sans TC, sans-serif',
+        color: () => colors[Math.floor(Math.random() * colors.length)],
+        rotateRatio: 0.3,
+        rotationSteps: 2,
+        backgroundColor: 'transparent',
+        drawOutOfBound: false,
+        shuffle: true,
+      });
+    }
+
+    // 即時監聽 Firestore
+    onSnapshot(col, (snap) => {
+      const wordMap = {};
+      snap.forEach(doc => {
+        const w = doc.data().word;
+        if (w) wordMap[w] = (wordMap[w] || 0) + 1;
+      });
+      lastWords = wordMap;
+      const total = snap.size;
+      countEl.textContent = total > 0 ? `共 ${total} 筆回應・${Object.keys(wordMap).length} 個不同關鍵字` : '等待回應中...';
+      drawCloud(wordMap);
+    });
+  </script>
+</body>
+</html>

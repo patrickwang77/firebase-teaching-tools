@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>文字雲 - 學生輸入</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Noto Sans TC', sans-serif;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+    .card {
+      background: white;
+      border-radius: 20px;
+      padding: 40px;
+      max-width: 480px;
+      width: 100%;
+      box-shadow: 0 20px 60px rgba(0,0,0,0.2);
+      text-align: center;
+    }
+    h1 { font-size: 1.8rem; color: #333; margin-bottom: 8px; }
+    .subtitle { color: #888; margin-bottom: 30px; font-size: 0.95rem; }
+    input[type="text"] {
+      width: 100%;
+      padding: 14px 18px;
+      font-size: 1.1rem;
+      border: 2px solid #e0e0e0;
+      border-radius: 12px;
+      outline: none;
+      transition: border-color 0.2s;
+      margin-bottom: 16px;
+    }
+    input[type="text"]:focus { border-color: #667eea; }
+    button {
+      width: 100%;
+      padding: 14px;
+      font-size: 1.1rem;
+      background: linear-gradient(135deg, #667eea, #764ba2);
+      color: white;
+      border: none;
+      border-radius: 12px;
+      cursor: pointer;
+      transition: opacity 0.2s, transform 0.1s;
+      font-weight: bold;
+    }
+    button:hover { opacity: 0.9; transform: translateY(-1px); }
+    button:active { transform: translateY(0); }
+    button:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+    .status {
+      margin-top: 20px;
+      padding: 12px;
+      border-radius: 10px;
+      font-size: 0.95rem;
+      display: none;
+    }
+    .status.success { background: #e8f5e9; color: #2e7d32; display: block; }
+    .status.error { background: #ffebee; color: #c62828; display: block; }
+    .count { margin-top: 16px; color: #aaa; font-size: 0.85rem; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>💬 文字雲</h1>
+    <p class="subtitle">輸入你的關鍵字，馬上出現在大螢幕上！</p>
+    <input type="text" id="wordInput" placeholder="輸入一個詞..." maxlength="20" />
+    <button id="submitBtn" onclick="submitWord()">送出</button>
+    <div class="status" id="status"></div>
+    <div class="count" id="count"></div>
+  </div>
+
+  <script type="module">
+    import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js';
+    import { getFirestore, collection, addDoc, serverTimestamp, onSnapshot } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js';
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyCWZ91A1R9Wz0mVe47RtgGlloAvAQOS86E",
+      authDomain: "glotest-33955.firebaseapp.com",
+      projectId: "glotest-33955",
+      storageBucket: "glotest-33955.firebasestorage.app",
+      messagingSenderId: "1048398477188",
+      appId: "1:1048398477188:web:c1a95631bba74985994fd1"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const db = getFirestore(app);
+    const col = collection(db, 'wordcloud_words');
+
+    // 即時顯示總筆數
+    onSnapshot(col, (snap) => {
+      document.getElementById('count').textContent = `目前共 ${snap.size} 筆回應`;
+    });
+
+    window.submitWord = async function() {
+      const input = document.getElementById('wordInput');
+      const btn = document.getElementById('submitBtn');
+      const status = document.getElementById('status');
+      const word = input.value.trim();
+
+      if (!word) {
+        status.className = 'status error';
+        status.textContent = '請輸入文字後再送出！';
+        return;
+      }
+
+      btn.disabled = true;
+      status.className = 'status';
+      status.textContent = '';
+
+      try {
+        await addDoc(col, {
+          word: word,
+          created_at: serverTimestamp()
+        });
+        status.className = 'status success';
+        status.textContent = `✅ 「${word}」已送出！`;
+        input.value = '';
+      } catch (e) {
+        status.className = 'status error';
+        status.textContent = '送出失敗，請再試一次。';
+        console.error(e);
+      } finally {
+        btn.disabled = false;
+        input.focus();
+      }
+    };
+
+    // 按 Enter 送出
+    document.getElementById('wordInput').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') window.submitWord();
+    });
+  </script>
+</body>
+</html>
